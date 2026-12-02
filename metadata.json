@@ -1,0 +1,6 @@
+{
+  "name": "Twin Cities Live",
+  "description": "Live scores, game status, and next home game schedules for the Minnesota Twins, St. Paul Saints, Minnesota Wild, and Timberwolves.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
