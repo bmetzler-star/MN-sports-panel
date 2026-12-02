@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.repository.SportsDateFormatter
 import com.example.data.repository.SportsRepository
 import com.example.domain.model.MnTeamId
+import com.example.domain.model.MnTeamsCatalog
 import com.example.domain.model.PanelLoadState
 import com.example.domain.model.TeamPanelData
+import com.example.domain.model.TeamProfile
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -40,18 +42,53 @@ data class TwinCitiesUiState(
   val liveGamesCount: Int
     get() =
       panels.values.count { state ->
-        state is PanelLoadState.Loaded && state.data.liveGame != null
+        panelDataOf(state)?.liveGame != null
       }
+
+  val orderedProfiles: List<TeamProfile>
+    get() = sortProfilesForDashboard(panels)
 
   val selectedTeamData: TeamPanelData?
     get() {
       val teamId = selectedTeamForSheet ?: return null
-      return when (val state = panels[teamId]) {
+      return panelDataOf(panels[teamId])
+    }
+
+  companion object {
+    fun panelDataOf(state: PanelLoadState?): TeamPanelData? =
+      when (state) {
         is PanelLoadState.Loaded -> state.data
         is PanelLoadState.Error -> state.cached
         else -> null
       }
+
+    /**
+     * Orders teams so any team with a LIVE game appears first (earliest live tip/first-pitch
+     * first), followed by all remaining teams ordered chronologically by their next scheduled
+     * home game. Teams with no upcoming home game yet appear at the end in stable catalog order.
+     */
+    fun sortProfilesForDashboard(panels: Map<MnTeamId, PanelLoadState>): List<TeamProfile> {
+      val baseOrder = MnTeamsCatalog.orderedProfiles
+      return baseOrder.sortedWith(
+        compareBy<TeamProfile>(
+          { profile ->
+            val data = panelDataOf(panels[profile.id])
+            if (data?.liveGame != null) 0 else 1
+          },
+          { profile ->
+            val data = panelDataOf(panels[profile.id])
+            val live = data?.liveGame
+            if (live != null) {
+              live.startTimeUtcMillis ?: Long.MAX_VALUE
+            } else {
+              data?.nextHomeGame?.startTimeUtcMillis ?: Long.MAX_VALUE
+            }
+          },
+          { profile -> baseOrder.indexOf(profile) },
+        ),
+      )
     }
+  }
 }
 
 class TwinCitiesViewModel(

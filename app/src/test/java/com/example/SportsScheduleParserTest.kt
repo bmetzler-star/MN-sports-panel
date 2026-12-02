@@ -31,7 +31,12 @@ import com.example.data.remote.SportsNetworkModule
 import com.example.data.repository.SportsDateFormatter
 import com.example.data.repository.SportsScheduleParser
 import com.example.domain.model.GameStatus
+import com.example.domain.model.MnTeamId
 import com.example.domain.model.MnTeamsCatalog
+import com.example.domain.model.PanelLoadState
+import com.example.domain.model.ScheduledGame
+import com.example.domain.model.TeamPanelData
+import com.example.ui.viewmodel.TwinCitiesUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -243,5 +248,83 @@ class SportsScheduleParserTest {
     assertEquals("Los Angeles Lakers", parsed.nextHomeGame?.opponentName)
     assertEquals(GameStatus.SCHEDULED, parsed.nextHomeGame?.status)
     assertTrue(parsed.latestFinalGame?.didMnWin == true)
+  }
+
+  @Test
+  fun sortProfilesForDashboard_placesLiveFirstThenChronologicalNextHomeGame() {
+    fun game(team: MnTeamId, status: GameStatus, millis: Long) =
+      ScheduledGame(
+        id = "${team.name}_$millis",
+        teamId = team,
+        opponentName = "Opponent",
+        opponentAbbrev = "OPP",
+        opponentLogoUrl = null,
+        isHomeGame = true,
+        venueName = "Arena",
+        startTimeUtcMillis = millis,
+        dateLabel = "Dec 5",
+        timeLabel = "7:00 PM CT",
+        countdownLabel = null,
+        status = status,
+        statusDetail = status.name,
+      )
+
+    val panels =
+      mapOf(
+        // Twins: next home game far in future (April)
+        MnTeamId.TWINS to
+          PanelLoadState.Loaded(
+            TeamPanelData(
+              profile = MnTeamsCatalog.twins,
+              liveGame = null,
+              nextHomeGame = game(MnTeamId.TWINS, GameStatus.SCHEDULED, 4_000L),
+              latestFinalGame = null,
+              upcomingGames = emptyList(),
+              recentGames = emptyList(),
+            ),
+          ),
+        // Saints: no upcoming home game scheduled
+        MnTeamId.SAINTS to
+          PanelLoadState.Loaded(
+            TeamPanelData(
+              profile = MnTeamsCatalog.saints,
+              liveGame = null,
+              nextHomeGame = null,
+              latestFinalGame = null,
+              upcomingGames = emptyList(),
+              recentGames = emptyList(),
+            ),
+          ),
+        // Wild: playing LIVE right now
+        MnTeamId.WILD to
+          PanelLoadState.Loaded(
+            TeamPanelData(
+              profile = MnTeamsCatalog.wild,
+              liveGame = game(MnTeamId.WILD, GameStatus.LIVE, 1_000L),
+              nextHomeGame = game(MnTeamId.WILD, GameStatus.LIVE, 1_000L),
+              latestFinalGame = null,
+              upcomingGames = emptyList(),
+              recentGames = emptyList(),
+            ),
+          ),
+        // Timberwolves: next home game sooner than Twins (December)
+        MnTeamId.TIMBERWOLVES to
+          PanelLoadState.Loaded(
+            TeamPanelData(
+              profile = MnTeamsCatalog.timberwolves,
+              liveGame = null,
+              nextHomeGame = game(MnTeamId.TIMBERWOLVES, GameStatus.SCHEDULED, 2_000L),
+              latestFinalGame = null,
+              upcomingGames = emptyList(),
+              recentGames = emptyList(),
+            ),
+          ),
+      )
+
+    val orderedIds = TwinCitiesUiState.sortProfilesForDashboard(panels).map { it.id }
+    assertEquals(
+      listOf(MnTeamId.WILD, MnTeamId.TIMBERWOLVES, MnTeamId.TWINS, MnTeamId.SAINTS),
+      orderedIds,
+    )
   }
 }

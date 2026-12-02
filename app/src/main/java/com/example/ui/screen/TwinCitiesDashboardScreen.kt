@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
@@ -52,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
-import com.example.domain.model.MnTeamsCatalog
+import com.example.domain.model.MnTeamId
 import com.example.domain.model.PanelLoadState
 import com.example.ui.components.LivePulseDot
 import com.example.ui.components.TeamBroadcastPanel
@@ -255,25 +256,98 @@ private fun DashboardHeaderBar(
 private fun StackedPanels(
   uiState: TwinCitiesUiState,
   imageLoader: coil.ImageLoader,
-  onPanelClick: (com.example.domain.model.MnTeamId) -> Unit,
-  onRetry: (com.example.domain.model.MnTeamId) -> Unit,
+  onPanelClick: (MnTeamId) -> Unit,
+  onRetry: (MnTeamId) -> Unit,
 ) {
+  val ordered = uiState.orderedProfiles
+  val liveProfiles =
+    ordered.filter { profile ->
+      TwinCitiesUiState.panelDataOf(uiState.panels[profile.id])?.liveGame != null
+    }
+  val upcomingHomeProfiles =
+    ordered.filter { profile ->
+      TwinCitiesUiState.panelDataOf(uiState.panels[profile.id])?.liveGame == null
+    }
+
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("dashboard_stack_list"),
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    items(items = MnTeamsCatalog.orderedProfiles, key = { it.id.name }) { profile ->
-      TeamBroadcastPanel(
-        profile = profile,
-        loadState = uiState.panels[profile.id] ?: PanelLoadState.Loading,
-        imageLoader = imageLoader,
-        isCompactCard = false,
-        onPanelClick = { onPanelClick(profile.id) },
-        onRetryClick = { onRetry(profile.id) },
+    if (liveProfiles.isNotEmpty()) {
+      item(key = "section_live") {
+        DashboardSectionHeader(
+          title = stringResource(R.string.section_live_games),
+          isLiveSection = true,
+          modifier = Modifier.testTag("section_header_live"),
+        )
+      }
+      items(items = liveProfiles, key = { it.id.name }) { profile ->
+        TeamBroadcastPanel(
+          profile = profile,
+          loadState = uiState.panels[profile.id] ?: PanelLoadState.Loading,
+          imageLoader = imageLoader,
+          isCompactCard = false,
+          onPanelClick = { onPanelClick(profile.id) },
+          onRetryClick = { onRetry(profile.id) },
+          modifier = Modifier.animateItem(),
+        )
+      }
+    }
+
+    if (upcomingHomeProfiles.isNotEmpty()) {
+      item(key = "section_next_home") {
+        DashboardSectionHeader(
+          title = stringResource(R.string.section_next_home_games),
+          isLiveSection = false,
+          modifier =
+            Modifier.padding(top = if (liveProfiles.isNotEmpty()) 4.dp else 0.dp)
+              .testTag("section_header_next_home"),
+        )
+      }
+      items(items = upcomingHomeProfiles, key = { it.id.name }) { profile ->
+        TeamBroadcastPanel(
+          profile = profile,
+          loadState = uiState.panels[profile.id] ?: PanelLoadState.Loading,
+          imageLoader = imageLoader,
+          isCompactCard = false,
+          onPanelClick = { onPanelClick(profile.id) },
+          onRetryClick = { onRetry(profile.id) },
+          modifier = Modifier.animateItem(),
+        )
+      }
+    }
+
+    item { Spacer(modifier = Modifier.height(8.dp)) }
+  }
+}
+
+@Composable
+private fun DashboardSectionHeader(
+  title: String,
+  isLiveSection: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    if (isLiveSection) {
+      LivePulseDot(dotSize = 6.dp)
+    } else {
+      Icon(
+        imageVector = Icons.Rounded.Home,
+        contentDescription = null,
+        tint = ScheduledCyan,
+        modifier = Modifier.size(14.dp),
       )
     }
-    item { Spacer(modifier = Modifier.height(8.dp)) }
+    Text(
+      text = title,
+      style = MaterialTheme.typography.labelMedium,
+      color = if (isLiveSection) LiveCrimson else FrostSecondary,
+    )
   }
 }
 
@@ -282,10 +356,10 @@ private fun QuadGridPanels(
   uiState: TwinCitiesUiState,
   imageLoader: coil.ImageLoader,
   isCompactCard: Boolean,
-  onPanelClick: (com.example.domain.model.MnTeamId) -> Unit,
-  onRetry: (com.example.domain.model.MnTeamId) -> Unit,
+  onPanelClick: (MnTeamId) -> Unit,
+  onRetry: (MnTeamId) -> Unit,
 ) {
-  val profiles = MnTeamsCatalog.orderedProfiles
+  val profiles = uiState.orderedProfiles
   Column(
     modifier =
       Modifier.fillMaxSize()
@@ -298,24 +372,24 @@ private fun QuadGridPanels(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      val twins = profiles[0]
-      val saints = profiles[1]
+      val first = profiles[0]
+      val second = profiles[1]
       TeamBroadcastPanel(
-        profile = twins,
-        loadState = uiState.panels[twins.id] ?: PanelLoadState.Loading,
+        profile = first,
+        loadState = uiState.panels[first.id] ?: PanelLoadState.Loading,
         imageLoader = imageLoader,
         isCompactCard = isCompactCard,
-        onPanelClick = { onPanelClick(twins.id) },
-        onRetryClick = { onRetry(twins.id) },
+        onPanelClick = { onPanelClick(first.id) },
+        onRetryClick = { onRetry(first.id) },
         modifier = Modifier.weight(1f),
       )
       TeamBroadcastPanel(
-        profile = saints,
-        loadState = uiState.panels[saints.id] ?: PanelLoadState.Loading,
+        profile = second,
+        loadState = uiState.panels[second.id] ?: PanelLoadState.Loading,
         imageLoader = imageLoader,
         isCompactCard = isCompactCard,
-        onPanelClick = { onPanelClick(saints.id) },
-        onRetryClick = { onRetry(saints.id) },
+        onPanelClick = { onPanelClick(second.id) },
+        onRetryClick = { onRetry(second.id) },
         modifier = Modifier.weight(1f),
       )
     }
@@ -324,24 +398,24 @@ private fun QuadGridPanels(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      val wild = profiles[2]
-      val wolves = profiles[3]
+      val third = profiles[2]
+      val fourth = profiles[3]
       TeamBroadcastPanel(
-        profile = wild,
-        loadState = uiState.panels[wild.id] ?: PanelLoadState.Loading,
+        profile = third,
+        loadState = uiState.panels[third.id] ?: PanelLoadState.Loading,
         imageLoader = imageLoader,
         isCompactCard = isCompactCard,
-        onPanelClick = { onPanelClick(wild.id) },
-        onRetryClick = { onRetry(wild.id) },
+        onPanelClick = { onPanelClick(third.id) },
+        onRetryClick = { onRetry(third.id) },
         modifier = Modifier.weight(1f),
       )
       TeamBroadcastPanel(
-        profile = wolves,
-        loadState = uiState.panels[wolves.id] ?: PanelLoadState.Loading,
+        profile = fourth,
+        loadState = uiState.panels[fourth.id] ?: PanelLoadState.Loading,
         imageLoader = imageLoader,
         isCompactCard = isCompactCard,
-        onPanelClick = { onPanelClick(wolves.id) },
-        onRetryClick = { onRetry(wolves.id) },
+        onPanelClick = { onPanelClick(fourth.id) },
+        onRetryClick = { onRetry(fourth.id) },
         modifier = Modifier.weight(1f),
       )
     }

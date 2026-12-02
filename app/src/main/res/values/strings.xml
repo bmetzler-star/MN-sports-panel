@@ -14,6 +14,8 @@
     <string name="badge_away_game">AWAY</string>
     <string name="badge_live_now">PLAYING NOW</string>
     <string name="badge_latest_result">LAST RESULT</string>
+    <string name="section_live_games">LIVE NOW</string>
+    <string name="section_next_home_games">NEXT HOME GAMES</string>
     <string name="label_wolves_schedule">UPCOMING TIMBERWOLVES SCHEDULE</string>
     <string name="label_tap_full_schedule">Full schedule</string>
     <string name="label_vs">vs.</string>
